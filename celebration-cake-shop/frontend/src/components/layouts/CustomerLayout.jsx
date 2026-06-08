@@ -10,9 +10,9 @@ import { selectCartCount } from '../../store/slices/cartSlice';
 const NAV_LINKS = [
   { to: '/', label: 'Home' },
   { to: '/cakes', label: 'Our Cakes' },
-  { to: '/cakes?category=Birthday', label: 'Birthday' },
-  { to: '/cakes?category=Wedding', label: 'Wedding' },
-  { to: '/cakes?category=Custom', label: 'Custom' },
+  { to: '/cakes?category=birthday', label: 'Birthday' },
+  { to: '/cakes?category=wedding', label: 'Wedding' },
+  { to: '/cakes?category=custom', label: 'Custom' },
 ];
 
 export default function CustomerLayout() {

@@ -1,8 +1,5 @@
-/**
- * Auth Slice
- */
 import { createSlice, createAsyncThunk } from '@reduxjs/toolkit';
-import api from '../../utils/api';
+import api from '@utils/api';
 
 export const login = createAsyncThunk('auth/login', async (credentials, { rejectWithValue }) => {
   try {
@@ -18,9 +15,20 @@ export const login = createAsyncThunk('auth/login', async (credentials, { reject
 export const register = createAsyncThunk('auth/register', async (userData, { rejectWithValue }) => {
   try {
     const { data } = await api.post('/auth/register', userData);
+    localStorage.setItem('accessToken', data.accessToken);
+    localStorage.setItem('refreshToken', data.refreshToken);
     return data;
   } catch (err) {
     return rejectWithValue(err.response?.data?.message || 'Registration failed');
+  }
+});
+
+export const fetchProfile = createAsyncThunk('auth/fetchProfile', async (_, { rejectWithValue }) => {
+  try {
+    const { data } = await api.get('/profile');
+    return data;
+  } catch (err) {
+    return rejectWithValue(err.response?.data?.message || 'Failed to fetch profile');
   }
 });
 
@@ -30,41 +38,53 @@ export const logout = createAsyncThunk('auth/logout', async () => {
   localStorage.removeItem('refreshToken');
 });
 
-export const fetchProfile = createAsyncThunk('auth/fetchProfile', async (_, { rejectWithValue }) => {
-  try {
-    const { data } = await api.get('/profile');
-    return data;
-  } catch (err) {
-    return rejectWithValue(err.response?.data?.message);
-  }
-});
-
 const authSlice = createSlice({
   name: 'auth',
-  initialState: { user: null, accessToken: null, isAuthenticated: false, loading: false, error: null },
+  initialState: {
+    user: null,
+    loading: false,
+    error: null,
+    isAuthenticated: !!localStorage.getItem('accessToken'),
+  },
   reducers: {
-    setCredentials: (state, action) => {
-      state.user = action.payload.user;
-      state.accessToken = action.payload.accessToken;
-      state.isAuthenticated = true;
-    },
-    clearAuth: (state) => {
-      state.user = null; state.accessToken = null; state.isAuthenticated = false;
-    },
-    updateUser: (state, action) => { state.user = { ...state.user, ...action.payload }; }
+    clearError: (state) => { state.error = null; },
+    setUser:    (state, action) => { state.user = action.payload; state.isAuthenticated = true; },
   },
   extraReducers: (builder) => {
     builder
-      .addCase(login.pending, (s) => { s.loading = true; s.error = null; })
-      .addCase(login.fulfilled, (s, a) => {
-        s.loading = false; s.user = a.payload.user;
-        s.accessToken = a.payload.accessToken; s.isAuthenticated = true;
+      .addCase(login.pending,   (state) => { state.loading = true; state.error = null; })
+      .addCase(login.fulfilled, (state, action) => {
+        state.loading = false;
+        state.user    = action.payload.user;
+        state.isAuthenticated = true;
       })
-      .addCase(login.rejected, (s, a) => { s.loading = false; s.error = a.payload; })
-      .addCase(logout.fulfilled, (s) => { s.user = null; s.accessToken = null; s.isAuthenticated = false; })
-      .addCase(fetchProfile.fulfilled, (s, a) => { s.user = a.payload; s.isAuthenticated = true; });
-  }
+      .addCase(login.rejected,  (state, action) => { state.loading = false; state.error = action.payload; })
+
+      .addCase(register.pending,   (state) => { state.loading = true; state.error = null; })
+      .addCase(register.fulfilled, (state, action) => {
+        state.loading = false;
+        state.user    = action.payload.user;
+        state.isAuthenticated = true;
+      })
+      .addCase(register.rejected,  (state, action) => { state.loading = false; state.error = action.payload; })
+
+      .addCase(fetchProfile.fulfilled, (state, action) => {
+        state.user = action.payload.data || action.payload.user || action.payload;
+        state.isAuthenticated = true;
+      })
+      .addCase(fetchProfile.rejected, (state) => {
+        state.user = null;
+        state.isAuthenticated = false;
+        localStorage.removeItem('accessToken');
+        localStorage.removeItem('refreshToken');
+      })
+
+      .addCase(logout.fulfilled, (state) => {
+        state.user = null;
+        state.isAuthenticated = false;
+      });
+  },
 });
 
-export const { setCredentials, clearAuth, updateUser } = authSlice.actions;
+export const { clearError, setUser } = authSlice.actions;
 export default authSlice.reducer;

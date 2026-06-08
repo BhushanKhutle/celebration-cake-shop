@@ -32,7 +32,7 @@ export default function HomePage() {
 
   const handleSearch = (e) => {
     e.preventDefault();
-    if (search.trim()) navigate(`/catalog?search=${encodeURIComponent(search)}`);
+    if (search.trim()) navigate(`/cakes?search=${encodeURIComponent(search)}`);
   };
 
   const handleAdd = (cake) => {
@@ -79,10 +79,10 @@ export default function HomePage() {
             </form>
 
             <div style={{ display: 'flex', gap: '16px' }}>
-              <Link to="/catalog" style={{ padding: '14px 32px', background: '#D4A574', color: '#fff', textDecoration: 'none', borderRadius: '4px', fontSize: '14px', fontFamily: 'Inter, sans-serif', fontWeight: '500', letterSpacing: '1px', textTransform: 'uppercase' }}>
+              <Link to="/cakes" style={{ padding: '14px 32px', background: '#D4A574', color: '#fff', textDecoration: 'none', borderRadius: '4px', fontSize: '14px', fontFamily: 'Inter, sans-serif', fontWeight: '500', letterSpacing: '1px', textTransform: 'uppercase' }}>
                 Order Now
               </Link>
-              <Link to="/catalog?category=custom" style={{ padding: '14px 32px', border: '1px solid rgba(212,165,116,0.5)', color: '#D4A574', textDecoration: 'none', borderRadius: '4px', fontSize: '14px', fontFamily: 'Inter, sans-serif', fontWeight: '500', letterSpacing: '1px', textTransform: 'uppercase' }}>
+              <Link to="/cakes?category=custom" style={{ padding: '14px 32px', border: '1px solid rgba(212,165,116,0.5)', color: '#D4A574', textDecoration: 'none', borderRadius: '4px', fontSize: '14px', fontFamily: 'Inter, sans-serif', fontWeight: '500', letterSpacing: '1px', textTransform: 'uppercase' }}>
                 Custom Cake
               </Link>
             </div>
@@ -121,7 +121,7 @@ export default function HomePage() {
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(6, 1fr)', gap: '16px' }}>
           {CATEGORIES.map((cat, i) => (
             <motion.div key={cat.id} initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: i * 0.08 }}>
-              <Link to={`/catalog?category=${cat.id}`} style={{ textDecoration: 'none', display: 'block' }}>
+              <Link to={`/cakes?category=${cat.id}`} style={{ textDecoration: 'none', display: 'block' }}>
                 <div style={{ background: cat.bg, borderRadius: '8px', padding: '28px 16px', textAlign: 'center', transition: 'transform 0.2s, box-shadow 0.2s', cursor: 'pointer', border: '1px solid rgba(0,0,0,0.06)' }}
                   onMouseEnter={e => { e.currentTarget.style.transform = 'translateY(-4px)'; e.currentTarget.style.boxShadow = '0 12px 30px rgba(0,0,0,0.1)'; }}
                   onMouseLeave={e => { e.currentTarget.style.transform = 'translateY(0)'; e.currentTarget.style.boxShadow = 'none'; }}>
@@ -141,7 +141,7 @@ export default function HomePage() {
             <p style={{ color: '#D4A574', letterSpacing: '3px', fontSize: '12px', fontFamily: 'Inter, sans-serif', textTransform: 'uppercase', marginBottom: '8px' }}>Handpicked For You</p>
             <h2 style={{ fontSize: '42px', fontWeight: '400', color: '#1a0a00', margin: 0 }}>Featured Cakes</h2>
           </div>
-          <Link to="/catalog" style={{ color: '#D4A574', textDecoration: 'none', fontFamily: 'Inter, sans-serif', fontSize: '14px', display: 'flex', alignItems: 'center', gap: '4px', letterSpacing: '1px', textTransform: 'uppercase' }}>
+          <Link to="/cakes" style={{ color: '#D4A574', textDecoration: 'none', fontFamily: 'Inter, sans-serif', fontSize: '14px', display: 'flex', alignItems: 'center', gap: '4px', letterSpacing: '1px', textTransform: 'uppercase' }}>
             View All <ChevronRight size={14} />
           </Link>
         </div>
@@ -237,7 +237,7 @@ export default function HomePage() {
             Let us create something truly unforgettable for your special day.
           </p>
           <div style={{ display: 'flex', gap: '16px', justifyContent: 'center' }}>
-            <Link to="/catalog?category=custom" style={{ padding: '16px 40px', background: '#1a0a00', color: '#D4A574', textDecoration: 'none', borderRadius: '4px', fontFamily: 'Inter, sans-serif', fontSize: '13px', letterSpacing: '2px', textTransform: 'uppercase' }}>
+            <Link to="/cakes?category=custom" style={{ padding: '16px 40px', background: '#1a0a00', color: '#D4A574', textDecoration: 'none', borderRadius: '4px', fontFamily: 'Inter, sans-serif', fontSize: '13px', letterSpacing: '2px', textTransform: 'uppercase' }}>
               Design Your Cake
             </Link>
             <a href="tel:+919999999999" style={{ padding: '16px 40px', border: '1px solid #1a0a00', color: '#1a0a00', textDecoration: 'none', borderRadius: '4px', fontFamily: 'Inter, sans-serif', fontSize: '13px', letterSpacing: '2px', textTransform: 'uppercase', display: 'flex', alignItems: 'center', gap: '8px' }}>
