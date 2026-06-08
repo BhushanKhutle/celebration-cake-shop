@@ -1,0 +1,146 @@
+##############################################################################
+# Alertmanager Rules - Celebration Cake Shop
+##############################################################################
+
+groups:
+  - name: cake-shop-application
+    rules:
+      # ─── API Availability ────────────────────────────────────────────────────
+      - alert: APIDown
+        expr: up{job="cake-backend"} == 0
+        for: 1m
+        labels:
+          severity: critical
+          team: backend
+        annotations:
+          summary: "🔴 Cake Shop API is DOWN"
+          description: "Backend API has been unreachable for more than 1 minute."
+
+      # ─── High Error Rate ─────────────────────────────────────────────────────
+      - alert: HighErrorRate
+        expr: |
+          rate(cake_shop_http_requests_total{status=~"5.."}[5m]) /
+          rate(cake_shop_http_requests_total[5m]) > 0.05
+        for: 2m
+        labels:
+          severity: warning
+        annotations:
+          summary: "⚠️ High API error rate detected"
+          description: "Error rate is {{ $value | humanizePercentage }} for the last 5 minutes."
+
+      # ─── High Latency ────────────────────────────────────────────────────────
+      - alert: HighAPILatency
+        expr: |
+          histogram_quantile(0.95, rate(cake_shop_http_request_duration_seconds_bucket[5m])) > 2
+        for: 5m
+        labels:
+          severity: warning
+        annotations:
+          summary: "⚠️ API p95 latency exceeds 2 seconds"
+          description: "p95 latency is {{ $value }}s"
+
+      # ─── Order Processing Failure ─────────────────────────────────────────────
+      - alert: OrderProcessingFailure
+        expr: rate(cake_shop_orders_failed_total[10m]) > 0.1
+        for: 5m
+        labels:
+          severity: critical
+          team: backend
+        annotations:
+          summary: "🎂 Order processing failures detected!"
+          description: "Orders are failing at {{ $value }} per second. Investigate immediately!"
+
+      # ─── Payment Failures ─────────────────────────────────────────────────────
+      - alert: PaymentGatewayFailure
+        expr: rate(cake_shop_payments_failed_total[5m]) > 0.05
+        for: 3m
+        labels:
+          severity: critical
+          team: backend
+        annotations:
+          summary: "💳 Payment gateway failure rate is high"
+          description: "Payment failures: {{ $value }}/s. Check Stripe integration."
+
+  - name: cake-shop-infrastructure
+    rules:
+      # ─── Database ─────────────────────────────────────────────────────────────
+      - alert: PostgresDown
+        expr: up{job="postgres"} == 0
+        for: 1m
+        labels:
+          severity: critical
+        annotations:
+          summary: "🗄️ PostgreSQL is DOWN"
+          description: "Database has been unreachable for 1 minute. Orders cannot be processed."
+
+      - alert: PostgresHighConnections
+        expr: pg_stat_activity_count > 80
+        for: 5m
+        labels:
+          severity: warning
+        annotations:
+          summary: "⚠️ PostgreSQL connection count is high: {{ $value }}"
+
+      # ─── Redis ───────────────────────────────────────────────────────────────
+      - alert: RedisDown
+        expr: up{job="redis"} == 0
+        for: 2m
+        labels:
+          severity: critical
+        annotations:
+          summary: "🔴 Redis cache is DOWN"
+
+      - alert: RedisHighMemory
+        expr: redis_memory_used_bytes / redis_memory_max_bytes > 0.9
+        for: 5m
+        labels:
+          severity: warning
+        annotations:
+          summary: "⚠️ Redis memory usage is at {{ $value | humanizePercentage }}"
+
+      # ─── Kubernetes ───────────────────────────────────────────────────────────
+      - alert: PodCrashLooping
+        expr: |
+          increase(kube_pod_container_status_restarts_total{namespace="cake-shop"}[15m]) > 3
+        for: 5m
+        labels:
+          severity: warning
+        annotations:
+          summary: "⚠️ Pod {{ $labels.pod }} is crash looping"
+          description: "Pod restarted {{ $value }} times in 15 minutes."
+
+      - alert: PodNotReady
+        expr: |
+          kube_pod_status_ready{namespace="cake-shop", condition="false"} == 1
+        for: 5m
+        labels:
+          severity: warning
+        annotations:
+          summary: "⚠️ Pod {{ $labels.pod }} is not ready"
+
+      - alert: HorizontalPodAutoscalerMaxReached
+        expr: |
+          kube_horizontalpodautoscaler_status_current_replicas{namespace="cake-shop"}
+          == kube_horizontalpodautoscaler_spec_max_replicas{namespace="cake-shop"}
+        for: 15m
+        labels:
+          severity: warning
+        annotations:
+          summary: "⚠️ HPA {{ $labels.horizontalpodautoscaler }} at max replicas"
+
+      # ─── Disk ─────────────────────────────────────────────────────────────────
+      - alert: DiskSpaceWarning
+        expr: (node_filesystem_avail_bytes{mountpoint="/"} / node_filesystem_size_bytes{mountpoint="/"}) < 0.2
+        for: 10m
+        labels:
+          severity: warning
+        annotations:
+          summary: "⚠️ Disk space below 20% on {{ $labels.instance }}"
+
+      - alert: DiskSpaceCritical
+        expr: (node_filesystem_avail_bytes{mountpoint="/"} / node_filesystem_size_bytes{mountpoint="/"}) < 0.1
+        for: 5m
+        labels:
+          severity: critical
+        annotations:
+          summary: "🔴 Disk space critically low (< 10%) on {{ $labels.instance }}"

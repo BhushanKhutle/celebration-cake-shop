@@ -1,0 +1,31 @@
+apiVersion: v2
+name: celebration-cake-shop
+description: A production-grade Helm chart for the Celebration Cake Shop application
+type: application
+version: 1.0.0
+appVersion: "1.0.0"
+
+keywords:
+  - cake
+  - bakery
+  - ecommerce
+  - nodejs
+  - react
+
+home: https://github.com/yourorg/celebration-cake-shop
+sources:
+  - https://github.com/yourorg/celebration-cake-shop
+
+maintainers:
+  - name: Cake Shop DevOps
+    email: devops@cakeshop.com
+
+dependencies:
+  - name: postgresql
+    version: "13.x.x"
+    repository: https://charts.bitnami.com/bitnami
+    condition: postgresql.enabled
+  - name: redis
+    version: "18.x.x"
+    repository: https://charts.bitnami.com/bitnami
+    condition: redis.enabled

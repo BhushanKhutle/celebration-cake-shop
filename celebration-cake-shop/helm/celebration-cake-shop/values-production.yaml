@@ -1,0 +1,96 @@
+# values-production.yaml — Production overrides for Celebration Cake Shop
+# Usage: helm upgrade --install cake-shop ./helm/celebration-cake-shop -f values-production.yaml
+
+namespace: cake-shop-prod
+
+backend:
+  replicas: 3
+  image:
+    repository: ghcr.io/yourorg/cake-shop-backend
+    tag: "latest"          # Override with git SHA in CI: --set backend.image.tag=$SHA
+    pullPolicy: Always
+  port: 3001
+  resources:
+    requests:
+      cpu: "250m"
+      memory: "256Mi"
+    limits:
+      cpu: "1000m"
+      memory: "512Mi"
+  hpa:
+    minReplicas: 3
+    maxReplicas: 10
+    targetCPU: 70
+    targetMemory: 80
+  nodeSelector: {}
+  tolerations: []
+
+frontend:
+  replicas: 2
+  image:
+    repository: ghcr.io/yourorg/cake-shop-frontend
+    tag: "latest"
+    pullPolicy: Always
+  resources:
+    requests:
+      cpu: "50m"
+      memory: "64Mi"
+    limits:
+      cpu: "200m"
+      memory: "128Mi"
+
+ingress:
+  enabled: true
+  className: nginx
+  host: cakeshop.yourdomain.com
+  annotations:
+    nginx.ingress.kubernetes.io/ssl-redirect: "true"
+    nginx.ingress.kubernetes.io/proxy-body-size: "20m"
+    cert-manager.io/cluster-issuer: letsencrypt-prod
+  tls:
+    - secretName: cake-shop-tls
+      hosts:
+        - cakeshop.yourdomain.com
+
+# PostgreSQL (Bitnami chart)
+postgresql:
+  enabled: true
+  auth:
+    database: cakeshop
+    username: cakeshop
+    existingSecret: cake-shop-db-secret
+    secretKeys:
+      userPasswordKey: POSTGRES_PASSWORD
+  primary:
+    persistence:
+      enabled: true
+      size: 20Gi
+      storageClass: standard
+    resources:
+      requests:
+        cpu: "250m"
+        memory: "256Mi"
+      limits:
+        cpu: "1000m"
+        memory: "1Gi"
+
+# Redis (Bitnami chart)
+redis:
+  enabled: true
+  auth:
+    enabled: true
+    existingSecret: cake-shop-redis-secret
+    existingSecretPasswordKey: REDIS_PASSWORD
+  master:
+    persistence:
+      enabled: true
+      size: 5Gi
+    resources:
+      requests:
+        cpu: "100m"
+        memory: "128Mi"
+      limits:
+        cpu: "500m"
+        memory: "256Mi"
+  replica:
+    replicaCount: 1

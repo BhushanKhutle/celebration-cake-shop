@@ -1,0 +1,172 @@
+##############################################################################
+# Helm Chart - Celebration Cake Shop
+# values.yaml - Default values (override with values-production.yaml)
+##############################################################################
+
+# Global settings
+global:
+  imageRegistry: ghcr.io
+  imagePullSecrets: []
+  storageClass: ""
+
+# ─── BACKEND ──────────────────────────────────────────────────────────────────
+backend:
+  replicaCount: 3
+  image:
+    repository: your-org/cake-shop-backend
+    tag: latest
+    pullPolicy: Always
+  service:
+    type: ClusterIP
+    port: 5000
+  resources:
+    requests:
+      memory: "256Mi"
+      cpu: "250m"
+    limits:
+      memory: "512Mi"
+      cpu: "500m"
+  autoscaling:
+    enabled: true
+    minReplicas: 3
+    maxReplicas: 10
+    targetCPUUtilizationPercentage: 70
+    targetMemoryUtilizationPercentage: 80
+  env:
+    NODE_ENV: production
+    LOG_LEVEL: info
+  livenessProbe:
+    path: /api/health/live
+    initialDelaySeconds: 30
+    periodSeconds: 10
+  readinessProbe:
+    path: /api/health/ready
+    initialDelaySeconds: 10
+    periodSeconds: 5
+  podDisruptionBudget:
+    enabled: true
+    minAvailable: 2
+
+# ─── FRONTEND ─────────────────────────────────────────────────────────────────
+frontend:
+  replicaCount: 2
+  image:
+    repository: your-org/cake-shop-frontend
+    tag: latest
+    pullPolicy: Always
+  service:
+    type: ClusterIP
+    port: 80
+  resources:
+    requests:
+      memory: "64Mi"
+      cpu: "50m"
+    limits:
+      memory: "128Mi"
+      cpu: "100m"
+  autoscaling:
+    enabled: true
+    minReplicas: 2
+    maxReplicas: 5
+    targetCPUUtilizationPercentage: 80
+
+# ─── INGRESS ──────────────────────────────────────────────────────────────────
+ingress:
+  enabled: true
+  className: nginx
+  annotations:
+    cert-manager.io/cluster-issuer: letsencrypt-prod
+    nginx.ingress.kubernetes.io/ssl-redirect: "true"
+    nginx.ingress.kubernetes.io/proxy-body-size: "20m"
+  hosts:
+    - host: celebrationcakeshop.com
+      paths:
+        - path: /
+          pathType: Prefix
+          service: frontend
+    - host: api.celebrationcakeshop.com
+      paths:
+        - path: /
+          pathType: Prefix
+          service: backend
+  tls:
+    - secretName: cake-shop-tls
+      hosts:
+        - celebrationcakeshop.com
+        - api.celebrationcakeshop.com
+
+# ─── DATABASE ─────────────────────────────────────────────────────────────────
+postgresql:
+  enabled: true
+  auth:
+    database: celebration_cake
+    username: cakeadmin
+    existingSecret: cake-shop-db-secret
+    secretKeys:
+      userPasswordKey: DB_PASSWORD
+  primary:
+    persistence:
+      size: 20Gi
+      storageClass: ""
+    resources:
+      requests:
+        memory: "256Mi"
+        cpu: "250m"
+      limits:
+        memory: "1Gi"
+        cpu: "1000m"
+
+# ─── REDIS ────────────────────────────────────────────────────────────────────
+redis:
+  enabled: true
+  auth:
+    existingSecret: cake-shop-redis-secret
+    existingSecretPasswordKey: REDIS_PASSWORD
+  master:
+    resources:
+      requests:
+        memory: "128Mi"
+        cpu: "100m"
+      limits:
+        memory: "256Mi"
+        cpu: "200m"
+    persistence:
+      size: 5Gi
+
+# ─── MONITORING ───────────────────────────────────────────────────────────────
+monitoring:
+  serviceMonitor:
+    enabled: true
+    namespace: monitoring
+    interval: 30s
+    path: /metrics
+
+# ─── SECRETS (base64 encoded, set via --set or CI secrets) ────────────────────
+secrets:
+  create: true
+  data: {}
+
+# ─── POD SECURITY ─────────────────────────────────────────────────────────────
+podSecurityContext:
+  runAsNonRoot: true
+  runAsUser: 1001
+  fsGroup: 1001
+
+securityContext:
+  allowPrivilegeEscalation: false
+  readOnlyRootFilesystem: false
+  capabilities:
+    drop: [ALL]
+
+# ─── STORAGE ──────────────────────────────────────────────────────────────────
+persistence:
+  uploads:
+    enabled: true
+    accessMode: ReadWriteMany
+    size: 50Gi
+    storageClass: efs-sc
+
+# ─── NODE AFFINITY ────────────────────────────────────────────────────────────
+nodeSelector: {}
+tolerations: []
+affinity: {}
