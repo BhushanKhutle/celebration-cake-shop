@@ -8,7 +8,7 @@ const os = require('os');
 
 const healthRouter = express.Router();
 
-healthRouter.get('/health', async (req, res) => {
+healthRouter.get('/', async (req, res) => {
   const start = Date.now();
   const checks = { status: 'ok', timestamp: new Date().toISOString(), checks: {} };
 
@@ -39,7 +39,7 @@ healthRouter.get('/health', async (req, res) => {
   res.status(checks.status === 'ok' ? 200 : 503).json(checks);
 });
 
-healthRouter.get('/health/ready', async (req, res) => {
+healthRouter.get('/ready', async (req, res) => {
   try {
     await sequelize.authenticate();
     res.json({ status: 'ready' });
@@ -48,11 +48,10 @@ healthRouter.get('/health/ready', async (req, res) => {
   }
 });
 
-healthRouter.get('/health/live', (req, res) => {
+healthRouter.get('/live', (req, res) => {
   res.json({ status: 'alive' });
 });
 
-module.exports = { healthRouter };
 
 // Compatibility export
 module.exports = healthRouter;

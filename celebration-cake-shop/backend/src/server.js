@@ -74,6 +74,7 @@ app.use('/api/admin',       adminRoutes);
 app.use('/api/super-admin', superAdminRoutes);
 app.use('/api/health',      healthRoutes);
 app.use('/api',             miscRoutes);
+app.use('/api/profile',     miscRoutes);
 
 // 404
 app.use((req, res) => {

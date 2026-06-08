@@ -1,202 +1,115 @@
-/**
- * Reviews Routes
- */
 const express = require('express');
-const reviewRouter = express.Router();
-const { Review, Cake, Order, OrderItem } = require('../models');
 const { authenticate } = require('../middleware/auth');
 
-// POST /api/reviews - submit a review (must have ordered the cake)
-reviewRouter.post('/', authenticate, async (req, res, next) => {
-  try {
-    const { cakeId, orderId, rating, title, comment, images } = req.body;
-
-    // Verify customer ordered this cake
-    const orderItem = await OrderItem.findOne({
-      where: { cakeId },
-      include: [{ association: 'Order', where: { id: orderId, userId: req.user.id, status: 'delivered' } }]
-    });
-    if (!orderItem) return res.status(403).json({ message: 'You can only review cakes you have received' });
-
-    const existing = await Review.findOne({ where: { userId: req.user.id, cakeId } });
-    if (existing) return res.status(409).json({ message: 'You have already reviewed this cake' });
-
-    const review = await Review.create({
-      userId: req.user.id, cakeId, orderId, rating, title, comment,
-      images: images || [], isApproved: false
-    });
-
-    res.status(201).json(review);
-  } catch (err) {
-    next(err);
-  }
-});
-
-// GET /api/reviews/cake/:cakeId - reviews for a specific cake
-reviewRouter.get('/cake/:cakeId', async (req, res, next) => {
-  try {
-    const reviews = await Review.findAll({
-      where: { cakeId: req.params.cakeId, isApproved: true },
-      include: [{ association: 'User', attributes: ['firstName', 'lastName', 'profileImage'] }],
-      order: [['createdAt', 'DESC']]
-    });
-    const avg = reviews.reduce((s, r) => s + r.rating, 0) / (reviews.length || 1);
-    res.json({ reviews, averageRating: parseFloat(avg.toFixed(1)), total: reviews.length });
-  } catch (err) {
-    next(err);
-  }
-});
-
-// ─── Wishlist Router ──────────────────────────────────────────────────────────
-
+const reviewRouter   = express.Router();
 const wishlistRouter = express.Router();
-const { Wishlist } = require('../models');
+const couponRouter   = express.Router();
+const profileRouter  = express.Router();
 
-wishlistRouter.use(authenticate);
-
-wishlistRouter.get('/', async (req, res, next) => {
+// ── Reviews ──────────────────────────────────────────────────────────────────
+reviewRouter.get('/:cakeId/reviews', async (req, res) => {
   try {
-    const items = await Wishlist.findAll({
-      where: { userId: req.user.id },
-      include: [{ model: Cake, attributes: ['id', 'name', 'price', 'images', 'category', 'isAvailable'] }]
+    const { Review, User } = require('../models/index');
+    const reviews = await Review.findAll({
+      where: { cakeId: req.params.cakeId },
+      include: [{ model: User, attributes: ['firstName', 'lastName'] }],
+      order: [['createdAt', 'DESC']],
     });
-    res.json(items);
-  } catch (err) { next(err); }
+    res.json({ success: true, data: reviews });
+  } catch (e) { res.status(500).json({ success: false, message: e.message }); }
 });
 
-wishlistRouter.post('/', async (req, res, next) => {
+reviewRouter.post('/:cakeId/reviews', authenticate, async (req, res) => {
   try {
-    const { cakeId } = req.body;
-    const [item, created] = await Wishlist.findOrCreate({ where: { userId: req.user.id, cakeId } });
-    res.status(created ? 201 : 200).json({ item, message: created ? 'Added to wishlist' : 'Already in wishlist' });
-  } catch (err) { next(err); }
+    const { Review } = require('../models/index');
+    const review = await Review.create({ ...req.body, cakeId: req.params.cakeId, userId: req.user.id });
+    res.status(201).json({ success: true, data: review });
+  } catch (e) { res.status(500).json({ success: false, message: e.message }); }
 });
 
-wishlistRouter.delete('/:cakeId', async (req, res, next) => {
+// ── Wishlist ──────────────────────────────────────────────────────────────────
+wishlistRouter.get('/', authenticate, async (req, res) => {
   try {
+    const { Wishlist, Cake } = require('../models/index');
+    const items = await Wishlist.findAll({ where: { userId: req.user.id }, include: [Cake] });
+    res.json({ success: true, data: items });
+  } catch (e) { res.status(500).json({ success: false, message: e.message }); }
+});
+
+wishlistRouter.post('/', authenticate, async (req, res) => {
+  try {
+    const { Wishlist } = require('../models/index');
+    const item = await Wishlist.findOrCreate({ where: { userId: req.user.id, cakeId: req.body.cakeId } });
+    res.status(201).json({ success: true, data: item[0] });
+  } catch (e) { res.status(500).json({ success: false, message: e.message }); }
+});
+
+wishlistRouter.delete('/:cakeId', authenticate, async (req, res) => {
+  try {
+    const { Wishlist } = require('../models/index');
     await Wishlist.destroy({ where: { userId: req.user.id, cakeId: req.params.cakeId } });
-    res.json({ message: 'Removed from wishlist' });
-  } catch (err) { next(err); }
+    res.json({ success: true, message: 'Removed from wishlist' });
+  } catch (e) { res.status(500).json({ success: false, message: e.message }); }
 });
 
-// ─── Coupon Router ────────────────────────────────────────────────────────────
-
-const couponRouter = express.Router();
-const { Coupon } = require('../models');
-const { authenticate: auth2, authorize } = require('../middleware/auth');
-const { Op } = require('sequelize');
-
-// Validate a coupon
-couponRouter.post('/validate', auth2, async (req, res, next) => {
+// ── Coupons ───────────────────────────────────────────────────────────────────
+couponRouter.post('/validate', async (req, res) => {
   try {
-    const { code, orderAmount } = req.body;
+    const { Coupon } = require('../models/index');
+    const { Op } = require('sequelize');
     const coupon = await Coupon.findOne({
-      where: {
-        code: code.toUpperCase(),
-        isActive: true,
-        expiresAt: { [Op.gt]: new Date() }
-      }
+      where: { code: req.body.code, isActive: true, validUntil: { [Op.gt]: new Date() } }
     });
-    if (!coupon) return res.status(404).json({ message: 'Invalid or expired coupon' });
-    if (coupon.minOrderAmount && orderAmount < coupon.minOrderAmount) {
-      return res.status(400).json({ message: `Minimum order amount is ₹${coupon.minOrderAmount}` });
-    }
-
-    const discount = coupon.type === 'percentage'
-      ? Math.min((orderAmount * coupon.value) / 100, coupon.maxDiscount || Infinity)
-      : coupon.value;
-
-    res.json({ valid: true, discount: Math.min(discount, orderAmount), coupon: { code: coupon.code, type: coupon.type, value: coupon.value } });
-  } catch (err) { next(err); }
+    if (!coupon) return res.status(400).json({ success: false, message: 'Invalid or expired coupon' });
+    if (req.body.orderAmount < coupon.minOrderAmount)
+      return res.status(400).json({ success: false, message: "Minimum order amount is Rs." + coupon.minOrderAmount });
+    res.json({ success: true, data: { type: coupon.type, value: coupon.value, code: coupon.code } });
+  } catch (e) { res.status(500).json({ success: false, message: e.message }); }
 });
 
-// Admin CRUD for coupons
-couponRouter.get('/', auth2, authorize('admin', 'super_admin'), async (req, res, next) => {
+// ── Profile ───────────────────────────────────────────────────────────────────
+profileRouter.get('/', authenticate, async (req, res) => {
   try {
-    const coupons = await Coupon.findAll({ order: [['createdAt', 'DESC']] });
-    res.json(coupons);
-  } catch (err) { next(err); }
-});
-
-couponRouter.post('/', auth2, authorize('admin', 'super_admin'), async (req, res, next) => {
-  try {
-    const coupon = await Coupon.create({ ...req.body, code: req.body.code.toUpperCase() });
-    res.status(201).json(coupon);
-  } catch (err) { next(err); }
-});
-
-couponRouter.put('/:id', auth2, authorize('admin', 'super_admin'), async (req, res, next) => {
-  try {
-    const coupon = await Coupon.findByPk(req.params.id);
-    if (!coupon) return res.status(404).json({ message: 'Coupon not found' });
-    await coupon.update(req.body);
-    res.json(coupon);
-  } catch (err) { next(err); }
-});
-
-couponRouter.delete('/:id', auth2, authorize('admin', 'super_admin'), async (req, res, next) => {
-  try {
-    await Coupon.destroy({ where: { id: req.params.id } });
-    res.json({ message: 'Coupon deleted' });
-  } catch (err) { next(err); }
-});
-
-// ─── User Profile Router ──────────────────────────────────────────────────────
-
-const profileRouter = express.Router();
-const multer = require('multer');
-const { User } = require('../models');
-const { uploadToS3 } = require('../utils/storage');
-const upload = multer({ storage: multer.memoryStorage(), limits: { fileSize: 2 * 1024 * 1024 } });
-
-profileRouter.use(auth2);
-
-profileRouter.get('/', async (req, res, next) => {
-  try {
+    const { User } = require('../models/index');
+    const { sequelize } = require('../config/database');
     const user = await User.findByPk(req.user.id, {
-      attributes: { exclude: ['password', 'refreshToken', 'passwordResetToken'] },
-      include: [{ model: require('../models').Role, attributes: ['name', 'permissions'] }]
+      attributes: { exclude: ['passwordHash', 'refreshToken'] },
     });
-    res.json(user);
-  } catch (err) { next(err); }
+    if (!user) return res.status(404).json({ success: false, message: 'User not found' });
+    const Role = sequelize.models.Role;
+    const role = await Role.findByPk(user.roleId, { attributes: ['name'] });
+    res.json({ success: true, data: { ...user.toJSON(), role: role?.name || req.user.role } });
+  } catch (e) { res.status(500).json({ success: false, message: e.message }); }
 });
 
-profileRouter.put('/', async (req, res, next) => {
+profileRouter.put('/', authenticate, async (req, res) => {
   try {
-    const { firstName, lastName, phone, address, dateOfBirth } = req.body;
-    await User.update({ firstName, lastName, phone, address, dateOfBirth }, { where: { id: req.user.id } });
-    res.json({ message: 'Profile updated' });
-  } catch (err) { next(err); }
+    const { User } = require('../models/index');
+    const { name, phone, address } = req.body;
+    const [firstName, ...rest] = (name || '').split(' ');
+    await User.update({ firstName, lastName: rest.join(' ') || '', phone, address }, { where: { id: req.user.id } });
+    res.json({ success: true, message: 'Profile updated' });
+  } catch (e) { res.status(500).json({ success: false, message: e.message }); }
 });
 
-profileRouter.post('/avatar', upload.single('avatar'), async (req, res, next) => {
-  try {
-    if (!req.file) return res.status(400).json({ message: 'No image provided' });
-    const url = await uploadToS3(req.file, 'avatars');
-    await User.update({ profileImage: url }, { where: { id: req.user.id } });
-    res.json({ profileImage: url });
-  } catch (err) { next(err); }
-});
-
-profileRouter.put('/change-password', async (req, res, next) => {
+profileRouter.post('/change-password', authenticate, async (req, res) => {
   try {
     const bcrypt = require('bcryptjs');
-    const { currentPassword, newPassword } = req.body;
+    const { User } = require('../models/index');
     const user = await User.findByPk(req.user.id);
-    const valid = await bcrypt.compare(currentPassword, user.password);
-    if (!valid) return res.status(400).json({ message: 'Current password is incorrect' });
-    await user.update({ password: await bcrypt.hash(newPassword, 12) });
-    res.json({ message: 'Password changed successfully' });
-  } catch (err) { next(err); }
+    const valid = await bcrypt.compare(req.body.currentPassword, user.passwordHash);
+    if (!valid) return res.status(400).json({ success: false, message: 'Current password is incorrect' });
+    const hash = await bcrypt.hash(req.body.newPassword, 12);
+    await user.update({ passwordHash: hash });
+    res.json({ success: true, message: 'Password changed successfully' });
+  } catch (e) { res.status(500).json({ success: false, message: e.message }); }
 });
 
-module.exports = { reviewRouter, wishlistRouter, couponRouter, profileRouter };
-
-// Compatibility export — mount all sub-routers on a single router
-const { Router } = require('express');
-const mainRouter = Router();
+// ── Main router ───────────────────────────────────────────────────────────────
+const mainRouter = express.Router();
 mainRouter.use('/reviews',  reviewRouter);
 mainRouter.use('/wishlist', wishlistRouter);
 mainRouter.use('/coupons',  couponRouter);
 mainRouter.use('/profile',  profileRouter);
+
 module.exports = mainRouter;

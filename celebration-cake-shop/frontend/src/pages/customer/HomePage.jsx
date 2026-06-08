@@ -1,287 +1,258 @@
 import { useState, useEffect } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import { useDispatch, useSelector } from 'react-redux';
-import { motion, AnimatePresence } from 'framer-motion';
-import { ShoppingCart, Heart, Star, Search, ChevronRight, Cake, Sparkles, Truck, Shield, Award } from 'lucide-react';
+import { useDispatch } from 'react-redux';
+import { motion } from 'framer-motion';
+import { ShoppingCart, Search, ChevronRight, Star, Truck, Award, Clock, Phone } from 'lucide-react';
 import api from '@utils/api';
 import { addToCart } from '@store/slices/cartSlice';
-import { CakeCard, LoadingSpinner, SkeletonCard } from '@components/ui';
 import toast from 'react-hot-toast';
 
 const CATEGORIES = [
-  { id: 'birthday',     label: 'Birthday',     emoji: '🎂', color: 'from-pink-400 to-rose-500' },
-  { id: 'wedding',      label: 'Wedding',       emoji: '💒', color: 'from-amber-300 to-yellow-500' },
-  { id: 'anniversary',  label: 'Anniversary',   emoji: '💕', color: 'from-purple-400 to-pink-500' },
-  { id: 'kids',         label: 'Kids',          emoji: '🎈', color: 'from-blue-400 to-cyan-500' },
-  { id: 'custom',       label: 'Custom',        emoji: '✨', color: 'from-green-400 to-teal-500' },
-  { id: 'cupcakes',     label: 'Cupcakes',      emoji: '🧁', color: 'from-orange-400 to-amber-500' },
-];
-
-const HERO_SLIDES = [
-  {
-    title: 'Baked with Love,',
-    subtitle: 'Delivered with Joy',
-    desc: 'Artisan cakes crafted for every celebration. Order fresh, delivered to your door.',
-    bg: 'from-amber-900 via-rose-900 to-amber-950',
-    cta: 'Order Now',
-    image: '🎂',
-  },
-  {
-    title: 'Custom Cakes',
-    subtitle: 'Your Vision, Our Craft',
-    desc: 'Design your dream cake with personalised flavours, shapes, and messages.',
-    bg: 'from-purple-900 via-pink-900 to-rose-950',
-    cta: 'Customise',
-    image: '✨',
-  },
-  {
-    title: 'Wedding Specials',
-    subtitle: 'For Your Perfect Day',
-    desc: 'Elegant multi-tier wedding cakes that make your big day unforgettable.',
-    bg: 'from-amber-900 via-yellow-900 to-amber-950',
-    cta: 'Explore',
-    image: '💒',
-  },
+  { id: 'birthday',    label: 'Birthday',    emoji: '🎂', bg: '#FFF0F3' },
+  { id: 'wedding',     label: 'Wedding',     emoji: '💒', bg: '#FFFBF0' },
+  { id: 'anniversary', label: 'Anniversary', emoji: '💕', bg: '#F5F0FF' },
+  { id: 'kids',        label: 'Kids',        emoji: '🎈', bg: '#F0F8FF' },
+  { id: 'cupcakes',    label: 'Cupcakes',    emoji: '🧁', bg: '#FFF5F0' },
+  { id: 'custom',      label: 'Custom',      emoji: '✨', bg: '#F0FFF4' },
 ];
 
 export default function HomePage() {
-  const navigate = useNavigate();
-  const dispatch = useDispatch();
-  const { user } = useSelector(s => s.auth);
-
-  const [featuredCakes, setFeaturedCakes] = useState([]);
-  const [recommendations, setRecommendations] = useState([]);
+  const navigate  = useNavigate();
+  const dispatch  = useDispatch();
+  const [cakes, setCakes]     = useState([]);
   const [loading, setLoading] = useState(true);
-  const [heroIdx, setHeroIdx] = useState(0);
-  const [searchQuery, setSearchQuery] = useState('');
+  const [search, setSearch]   = useState('');
 
   useEffect(() => {
-    fetchData();
-    const timer = setInterval(() => setHeroIdx(i => (i + 1) % HERO_SLIDES.length), 5000);
-    return () => clearInterval(timer);
+    api.get('/cakes?featured=true&limit=8')
+      .then(r => setCakes(r.data.data || []))
+      .catch(() => {})
+      .finally(() => setLoading(false));
   }, []);
-
-  const fetchData = async () => {
-    try {
-      const [featuredRes, recRes] = await Promise.allSettled([
-        api.get('/cakes?featured=true&limit=8'),
-        user ? api.get('/cakes/recommendations') : Promise.resolve({ data: { data: [] } }),
-      ]);
-      if (featuredRes.status === 'fulfilled') setFeaturedCakes(featuredRes.value.data.data || []);
-      if (recRes.status === 'fulfilled')      setRecommendations(recRes.value.data.data || []);
-    } catch (err) {
-      console.error(err);
-    } finally {
-      setLoading(false);
-    }
-  };
-
-  const handleAddToCart = (cake) => {
-    dispatch(addToCart({ ...cake, quantity: 1 }));
-    toast.success(`${cake.name} added to cart!`);
-  };
 
   const handleSearch = (e) => {
     e.preventDefault();
-    if (searchQuery.trim()) navigate(`/catalog?search=${encodeURIComponent(searchQuery)}`);
+    if (search.trim()) navigate(`/catalog?search=${encodeURIComponent(search)}`);
   };
 
-  const slide = HERO_SLIDES[heroIdx];
+  const handleAdd = (cake) => {
+    dispatch(addToCart({ ...cake, quantity: 1 }));
+    toast.success(`${cake.name} added!`);
+  };
 
   return (
-    <div className="min-h-screen bg-amber-50 dark:bg-gray-950">
-      {/* ── Hero ── */}
-      <section className={`relative min-h-[90vh] bg-gradient-to-br ${slide.bg} flex items-center overflow-hidden`}>
-        {/* Decorative blobs */}
-        <div className="absolute inset-0 overflow-hidden pointer-events-none">
-          {[...Array(6)].map((_, i) => (
-            <motion.div key={i} className="absolute rounded-full bg-white/5"
-              style={{ width: 200 + i * 80, height: 200 + i * 80, left: `${(i * 17) % 100}%`, top: `${(i * 23) % 100}%` }}
-              animate={{ scale: [1, 1.2, 1], opacity: [0.05, 0.1, 0.05] }}
-              transition={{ duration: 4 + i, repeat: Infinity, delay: i * 0.5 }} />
-          ))}
-        </div>
+    <div style={{ fontFamily: "'Cormorant Garamond', 'Georgia', serif", background: '#FAFAF8' }}>
 
-        <div className="relative max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-20 grid md:grid-cols-2 gap-12 items-center">
-          <AnimatePresence mode="wait">
-            <motion.div key={heroIdx}
-              initial={{ opacity: 0, x: -40 }} animate={{ opacity: 1, x: 0 }} exit={{ opacity: 0, x: 40 }}
-              transition={{ duration: 0.6 }}>
-              <motion.span className="inline-flex items-center gap-2 bg-white/10 text-amber-200 text-sm font-medium px-4 py-2 rounded-full mb-6"
-                initial={{ opacity: 0, y: -10 }} animate={{ opacity: 1, y: 0 }}>
-                <Sparkles size={14} /> Premium Artisan Bakery
-              </motion.span>
-              <h1 className="text-5xl md:text-7xl font-bold text-white font-playfair leading-tight">
-                {slide.title}<br />
-                <span className="text-amber-300">{slide.subtitle}</span>
-              </h1>
-              <p className="mt-6 text-lg text-amber-100/80 max-w-md">{slide.desc}</p>
+      {/* ── HERO ── */}
+      <section style={{
+        background: 'linear-gradient(135deg, #1a0a00 0%, #3d1a08 50%, #1a0a00 100%)',
+        minHeight: '92vh', display: 'flex', alignItems: 'center', position: 'relative', overflow: 'hidden'
+      }}>
+        {/* Decorative circles */}
+        <div style={{ position: 'absolute', top: '-100px', right: '-100px', width: '500px', height: '500px', borderRadius: '50%', background: 'rgba(212,165,116,0.08)', pointerEvents: 'none' }} />
+        <div style={{ position: 'absolute', bottom: '-150px', left: '-150px', width: '600px', height: '600px', borderRadius: '50%', background: 'rgba(212,165,116,0.05)', pointerEvents: 'none' }} />
 
-              {/* Search bar */}
-              <form onSubmit={handleSearch} className="mt-8 flex gap-2">
-                <div className="relative flex-1">
-                  <Search className="absolute left-4 top-1/2 -translate-y-1/2 text-gray-400" size={18} />
-                  <input type="text" placeholder="Search cakes..."
-                    value={searchQuery} onChange={e => setSearchQuery(e.target.value)}
-                    className="w-full pl-11 pr-4 py-4 rounded-2xl bg-white/90 dark:bg-gray-800/90 backdrop-blur text-gray-900 dark:text-white placeholder-gray-400 focus:outline-none focus:ring-2 focus:ring-amber-400 shadow-lg" />
-                </div>
-                <button type="submit" className="px-6 py-4 bg-amber-500 hover:bg-amber-400 text-white font-semibold rounded-2xl shadow-lg transition-all active:scale-95">
-                  Search
-                </button>
-              </form>
+        <div style={{ maxWidth: '1200px', margin: '0 auto', padding: '0 24px', display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '80px', alignItems: 'center', width: '100%' }}>
+          <motion.div initial={{ opacity: 0, x: -40 }} animate={{ opacity: 1, x: 0 }} transition={{ duration: 0.8 }}>
+            <p style={{ color: '#D4A574', letterSpacing: '4px', fontSize: '13px', fontFamily: 'Inter, sans-serif', textTransform: 'uppercase', marginBottom: '20px' }}>
+              ✦ Premium Artisan Bakery ✦
+            </p>
+            <h1 style={{ fontSize: 'clamp(42px, 6vw, 80px)', fontWeight: '400', color: '#FDFCFB', lineHeight: '1.1', marginBottom: '24px' }}>
+              Crafted for<br />
+              <span style={{ color: '#D4A574', fontStyle: 'italic' }}>Every Occasion</span>
+            </h1>
+            <p style={{ color: 'rgba(255,255,255,0.65)', fontSize: '18px', lineHeight: '1.7', marginBottom: '40px', fontFamily: 'Inter, sans-serif', fontWeight: '300', maxWidth: '420px' }}>
+              Handcrafted cakes made with finest ingredients, delivered fresh to your doorstep across the city.
+            </p>
 
-              <div className="mt-8 flex gap-4">
-                <Link to="/catalog" className="btn-primary">
-                  {slide.cta} <ChevronRight size={16} />
-                </Link>
-                <Link to="/catalog?category=custom" className="btn-ghost text-white border-white/30 hover:bg-white/10">
-                  Customise Cake
-                </Link>
+            {/* Search */}
+            <form onSubmit={handleSearch} style={{ display: 'flex', gap: '12px', marginBottom: '40px' }}>
+              <div style={{ position: 'relative', flex: 1 }}>
+                <Search size={18} style={{ position: 'absolute', left: '16px', top: '50%', transform: 'translateY(-50%)', color: '#999' }} />
+                <input type="text" placeholder="Search cakes, flavours..."
+                  value={search} onChange={e => setSearch(e.target.value)}
+                  style={{ width: '100%', padding: '16px 16px 16px 48px', borderRadius: '4px', border: 'none', fontSize: '15px', fontFamily: 'Inter, sans-serif', outline: 'none', boxSizing: 'border-box', background: 'rgba(255,255,255,0.95)' }} />
               </div>
-            </motion.div>
-          </AnimatePresence>
+              <button type="submit" style={{ padding: '16px 28px', background: '#D4A574', color: '#fff', border: 'none', borderRadius: '4px', fontSize: '15px', fontFamily: 'Inter, sans-serif', cursor: 'pointer', whiteSpace: 'nowrap', fontWeight: '500' }}>
+                Search
+              </button>
+            </form>
 
-          {/* Hero emoji illustration */}
-          <AnimatePresence mode="wait">
-            <motion.div key={heroIdx} className="hidden md:flex items-center justify-center"
-              initial={{ opacity: 0, scale: 0.8 }} animate={{ opacity: 1, scale: 1 }} exit={{ opacity: 0, scale: 1.1 }}
-              transition={{ duration: 0.6 }}>
-              <motion.div className="text-[180px] drop-shadow-2xl select-none"
-                animate={{ y: [0, -20, 0] }} transition={{ duration: 3, repeat: Infinity, ease: 'easeInOut' }}>
-                {slide.image}
-              </motion.div>
-            </motion.div>
-          </AnimatePresence>
-        </div>
+            <div style={{ display: 'flex', gap: '16px' }}>
+              <Link to="/catalog" style={{ padding: '14px 32px', background: '#D4A574', color: '#fff', textDecoration: 'none', borderRadius: '4px', fontSize: '14px', fontFamily: 'Inter, sans-serif', fontWeight: '500', letterSpacing: '1px', textTransform: 'uppercase' }}>
+                Order Now
+              </Link>
+              <Link to="/catalog?category=custom" style={{ padding: '14px 32px', border: '1px solid rgba(212,165,116,0.5)', color: '#D4A574', textDecoration: 'none', borderRadius: '4px', fontSize: '14px', fontFamily: 'Inter, sans-serif', fontWeight: '500', letterSpacing: '1px', textTransform: 'uppercase' }}>
+                Custom Cake
+              </Link>
+            </div>
+          </motion.div>
 
-        {/* Slide dots */}
-        <div className="absolute bottom-8 left-1/2 -translate-x-1/2 flex gap-2">
-          {HERO_SLIDES.map((_, i) => (
-            <button key={i} onClick={() => setHeroIdx(i)}
-              className={`w-2 h-2 rounded-full transition-all ${i === heroIdx ? 'bg-amber-400 w-6' : 'bg-white/40'}`} />
-          ))}
+          <motion.div initial={{ opacity: 0, scale: 0.9 }} animate={{ opacity: 1, scale: 1 }} transition={{ duration: 0.8, delay: 0.2 }}
+            style={{ display: 'flex', justifyContent: 'center', alignItems: 'center' }}>
+            <div style={{ fontSize: '180px', filter: 'drop-shadow(0 20px 40px rgba(0,0,0,0.4))' }}>🎂</div>
+          </motion.div>
         </div>
       </section>
 
-      {/* ── Trust badges ── */}
-      <section className="bg-white dark:bg-gray-900 border-b border-amber-100 dark:border-gray-800">
-        <div className="max-w-7xl mx-auto px-4 py-6 grid grid-cols-2 md:grid-cols-4 gap-4">
+      {/* ── TRUST STRIP ── */}
+      <section style={{ background: '#2C1810', padding: '20px 24px' }}>
+        <div style={{ maxWidth: '1200px', margin: '0 auto', display: 'flex', justifyContent: 'center', gap: '60px', flexWrap: 'wrap' }}>
           {[
-            { icon: Cake,    label: 'Fresh Daily',       sub: 'Baked every morning' },
-            { icon: Truck,   label: 'Fast Delivery',     sub: 'Same-day available' },
-            { icon: Shield,  label: 'Secure Payments',   sub: 'Stripe protected' },
-            { icon: Award,   label: '5★ Rated',          sub: '10,000+ happy customers' },
-          ].map(({ icon: Icon, label, sub }) => (
-            <div key={label} className="flex items-center gap-3 p-3">
-              <div className="p-2 bg-amber-100 dark:bg-amber-900/30 rounded-xl">
-                <Icon className="text-amber-600 dark:text-amber-400" size={20} />
-              </div>
-              <div>
-                <p className="font-semibold text-gray-900 dark:text-white text-sm">{label}</p>
-                <p className="text-xs text-gray-500 dark:text-gray-400">{sub}</p>
-              </div>
+            { icon: '🎂', text: 'Baked Fresh Daily' },
+            { icon: '🚚', text: 'Same Day Delivery' },
+            { icon: '⭐', text: '10,000+ Happy Customers' },
+            { icon: '🔒', text: 'Secure Payments' },
+          ].map(item => (
+            <div key={item.text} style={{ display: 'flex', alignItems: 'center', gap: '10px', color: '#D4A574', fontFamily: 'Inter, sans-serif', fontSize: '13px', letterSpacing: '1px' }}>
+              <span style={{ fontSize: '18px' }}>{item.icon}</span>
+              <span style={{ textTransform: 'uppercase' }}>{item.text}</span>
             </div>
           ))}
         </div>
       </section>
 
-      {/* ── Categories ── */}
-      <section className="max-w-7xl mx-auto px-4 py-16">
-        <div className="text-center mb-10">
-          <h2 className="text-3xl md:text-4xl font-bold font-playfair text-gray-900 dark:text-white">Shop by Category</h2>
-          <p className="mt-2 text-gray-500 dark:text-gray-400">Find the perfect cake for every occasion</p>
+      {/* ── CATEGORIES ── */}
+      <section style={{ padding: '80px 24px', maxWidth: '1200px', margin: '0 auto' }}>
+        <div style={{ textAlign: 'center', marginBottom: '50px' }}>
+          <p style={{ color: '#D4A574', letterSpacing: '3px', fontSize: '12px', fontFamily: 'Inter, sans-serif', textTransform: 'uppercase', marginBottom: '12px' }}>Browse By Occasion</p>
+          <h2 style={{ fontSize: '42px', fontWeight: '400', color: '#1a0a00', margin: 0 }}>Find Your Perfect Cake</h2>
         </div>
-        <div className="grid grid-cols-3 md:grid-cols-6 gap-4">
+        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(6, 1fr)', gap: '16px' }}>
           {CATEGORIES.map((cat, i) => (
-            <motion.div key={cat.id}
-              initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: i * 0.05 }}>
-              <Link to={`/catalog?category=${cat.id}`}
-                className="group flex flex-col items-center gap-3 p-4 bg-white dark:bg-gray-900 rounded-2xl shadow-sm hover:shadow-md transition-all hover:-translate-y-1 border border-amber-100 dark:border-gray-800">
-                <div className={`w-14 h-14 rounded-2xl bg-gradient-to-br ${cat.color} flex items-center justify-center text-2xl shadow-cake`}>
-                  {cat.emoji}
+            <motion.div key={cat.id} initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: i * 0.08 }}>
+              <Link to={`/catalog?category=${cat.id}`} style={{ textDecoration: 'none', display: 'block' }}>
+                <div style={{ background: cat.bg, borderRadius: '8px', padding: '28px 16px', textAlign: 'center', transition: 'transform 0.2s, box-shadow 0.2s', cursor: 'pointer', border: '1px solid rgba(0,0,0,0.06)' }}
+                  onMouseEnter={e => { e.currentTarget.style.transform = 'translateY(-4px)'; e.currentTarget.style.boxShadow = '0 12px 30px rgba(0,0,0,0.1)'; }}
+                  onMouseLeave={e => { e.currentTarget.style.transform = 'translateY(0)'; e.currentTarget.style.boxShadow = 'none'; }}>
+                  <div style={{ fontSize: '36px', marginBottom: '10px' }}>{cat.emoji}</div>
+                  <p style={{ color: '#3d1a08', fontFamily: 'Inter, sans-serif', fontSize: '13px', fontWeight: '500', margin: 0, letterSpacing: '0.5px' }}>{cat.label}</p>
                 </div>
-                <span className="text-sm font-medium text-gray-700 dark:text-gray-300 group-hover:text-amber-600 dark:group-hover:text-amber-400 transition-colors">
-                  {cat.label}
-                </span>
               </Link>
             </motion.div>
           ))}
         </div>
       </section>
 
-      {/* ── Featured Cakes ── */}
-      <section className="max-w-7xl mx-auto px-4 pb-16">
-        <div className="flex items-center justify-between mb-8">
+      {/* ── FEATURED CAKES ── */}
+      <section style={{ padding: '0 24px 80px', maxWidth: '1200px', margin: '0 auto' }}>
+        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-end', marginBottom: '40px' }}>
           <div>
-            <h2 className="text-3xl md:text-4xl font-bold font-playfair text-gray-900 dark:text-white">Featured Cakes</h2>
-            <p className="mt-1 text-gray-500 dark:text-gray-400">Handpicked favourites by our bakers</p>
+            <p style={{ color: '#D4A574', letterSpacing: '3px', fontSize: '12px', fontFamily: 'Inter, sans-serif', textTransform: 'uppercase', marginBottom: '8px' }}>Handpicked For You</p>
+            <h2 style={{ fontSize: '42px', fontWeight: '400', color: '#1a0a00', margin: 0 }}>Featured Cakes</h2>
           </div>
-          <Link to="/catalog" className="hidden md:flex items-center gap-1 text-amber-600 dark:text-amber-400 font-medium hover:underline">
-            View All <ChevronRight size={16} />
+          <Link to="/catalog" style={{ color: '#D4A574', textDecoration: 'none', fontFamily: 'Inter, sans-serif', fontSize: '14px', display: 'flex', alignItems: 'center', gap: '4px', letterSpacing: '1px', textTransform: 'uppercase' }}>
+            View All <ChevronRight size={14} />
           </Link>
         </div>
 
         {loading ? (
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6">
-            {[...Array(8)].map((_, i) => <SkeletonCard key={i} />)}
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: '24px' }}>
+            {[...Array(4)].map((_, i) => (
+              <div key={i} style={{ background: '#F5F5F5', borderRadius: '8px', height: '360px', animation: 'pulse 1.5s infinite' }} />
+            ))}
           </div>
-        ) : featuredCakes.length === 0 ? (
-          <div className="text-center py-16 text-gray-400">
-            <Cake size={48} className="mx-auto mb-3 opacity-30" />
-            <p>No featured cakes yet. Check back soon!</p>
+        ) : cakes.length === 0 ? (
+          <div style={{ textAlign: 'center', padding: '60px', color: '#999', fontFamily: 'Inter, sans-serif' }}>
+            <div style={{ fontSize: '60px', marginBottom: '16px' }}>🎂</div>
+            <p>No cakes available yet. Check back soon!</p>
           </div>
         ) : (
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6">
-            {featuredCakes.map((cake, i) => (
-              <motion.div key={cake.id}
-                initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: i * 0.05 }}>
-                <CakeCard cake={cake} onAddToCart={() => handleAddToCart(cake)} />
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(260px, 1fr))', gap: '24px' }}>
+            {cakes.map((cake, i) => (
+              <motion.div key={cake.id} initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: i * 0.06 }}>
+                <div style={{ background: '#fff', borderRadius: '8px', overflow: 'hidden', border: '1px solid rgba(0,0,0,0.08)', transition: 'transform 0.2s, box-shadow 0.2s' }}
+                  onMouseEnter={e => { e.currentTarget.style.transform = 'translateY(-4px)'; e.currentTarget.style.boxShadow = '0 16px 40px rgba(0,0,0,0.12)'; }}
+                  onMouseLeave={e => { e.currentTarget.style.transform = 'translateY(0)'; e.currentTarget.style.boxShadow = 'none'; }}>
+                  
+                  <Link to={`/cakes/${cake.id}`} style={{ textDecoration: 'none' }}>
+                    <div style={{ height: '220px', background: 'linear-gradient(135deg, #FFF5EE, #FFE4CC)', display: 'flex', alignItems: 'center', justifyContent: 'center', position: 'relative' }}>
+                      {cake.imageUrl
+                        ? <img src={cake.imageUrl} alt={cake.name} style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
+                        : <span style={{ fontSize: '80px' }}>🎂</span>}
+                      {cake.featured && (
+                        <span style={{ position: 'absolute', top: '12px', left: '12px', background: '#D4A574', color: '#fff', fontSize: '11px', padding: '4px 10px', borderRadius: '2px', fontFamily: 'Inter, sans-serif', letterSpacing: '1px', textTransform: 'uppercase' }}>Featured</span>
+                      )}
+                    </div>
+                    <div style={{ padding: '20px' }}>
+                      <p style={{ color: '#D4A574', fontSize: '11px', fontFamily: 'Inter, sans-serif', textTransform: 'uppercase', letterSpacing: '1.5px', marginBottom: '6px' }}>{cake.category}</p>
+                      <h3 style={{ fontSize: '20px', fontWeight: '400', color: '#1a0a00', margin: '0 0 8px' }}>{cake.name}</h3>
+                      <p style={{ color: '#888', fontSize: '13px', fontFamily: 'Inter, sans-serif', margin: '0 0 16px', lineHeight: '1.5' }}>{cake.description?.slice(0, 60)}...</p>
+                      <div style={{ display: 'flex', alignItems: 'center', gap: '6px', marginBottom: '16px' }}>
+                        {[...Array(5)].map((_, s) => (
+                          <Star key={s} size={12} fill={s < Math.round(cake.averageRating || 4) ? '#D4A574' : 'none'} color="#D4A574" />
+                        ))}
+                        <span style={{ fontSize: '12px', color: '#999', fontFamily: 'Inter, sans-serif' }}>({cake.reviewCount || 0})</span>
+                      </div>
+                      <p style={{ fontSize: '22px', fontWeight: '600', color: '#1a0a00', margin: 0, fontFamily: 'Inter, sans-serif' }}>
+                        ₹{parseFloat(cake.basePrice || cake.price || 0).toLocaleString()}
+                        <span style={{ fontSize: '12px', color: '#999', fontWeight: '400' }}> /kg</span>
+                      </p>
+                    </div>
+                  </Link>
+                  <div style={{ padding: '0 20px 20px' }}>
+                    <button onClick={() => handleAdd(cake)} style={{ width: '100%', padding: '12px', background: '#1a0a00', color: '#D4A574', border: 'none', borderRadius: '4px', fontSize: '13px', fontFamily: 'Inter, sans-serif', cursor: 'pointer', letterSpacing: '1.5px', textTransform: 'uppercase', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '8px', transition: 'background 0.2s' }}
+                      onMouseEnter={e => e.currentTarget.style.background = '#D4A574'}
+                      onMouseLeave={e => e.currentTarget.style.background = '#1a0a00'}
+                      onMouseEnter={e => { e.currentTarget.style.background = '#D4A574'; e.currentTarget.style.color = '#fff'; }}
+                      onMouseLeave={e => { e.currentTarget.style.background = '#1a0a00'; e.currentTarget.style.color = '#D4A574'; }}>
+                      <ShoppingCart size={14} /> Add to Cart
+                    </button>
+                  </div>
+                </div>
               </motion.div>
             ))}
           </div>
         )}
       </section>
 
-      {/* ── AI Recommendations ── */}
-      {user && recommendations.length > 0 && (
-        <section className="bg-gradient-to-br from-amber-50 to-rose-50 dark:from-gray-900 dark:to-gray-800 py-16">
-          <div className="max-w-7xl mx-auto px-4">
-            <div className="flex items-center gap-3 mb-8">
-              <Sparkles className="text-amber-500" size={28} />
-              <div>
-                <h2 className="text-3xl font-bold font-playfair text-gray-900 dark:text-white">Recommended for You</h2>
-                <p className="text-gray-500 dark:text-gray-400">Based on your order history</p>
+      {/* ── WHY US ── */}
+      <section style={{ background: '#1a0a00', padding: '80px 24px' }}>
+        <div style={{ maxWidth: '1200px', margin: '0 auto', textAlign: 'center' }}>
+          <p style={{ color: '#D4A574', letterSpacing: '3px', fontSize: '12px', fontFamily: 'Inter, sans-serif', textTransform: 'uppercase', marginBottom: '12px' }}>Why Choose Us</p>
+          <h2 style={{ fontSize: '42px', fontWeight: '400', color: '#FDFCFB', marginBottom: '60px' }}>The Celebration Difference</h2>
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: '40px' }}>
+            {[
+              { icon: '👨‍🍳', title: 'Master Bakers', desc: 'Over 15 years of artisan baking experience' },
+              { icon: '🌿', title: 'Fresh Ingredients', desc: 'Sourced daily from trusted local suppliers' },
+              { icon: '🚚', title: 'On-Time Delivery', desc: 'Temperature-controlled delivery to your door' },
+              { icon: '✨', title: 'Custom Designs', desc: 'Every cake crafted to your unique vision' },
+            ].map(item => (
+              <div key={item.title} style={{ textAlign: 'center' }}>
+                <div style={{ fontSize: '40px', marginBottom: '16px' }}>{item.icon}</div>
+                <h3 style={{ color: '#D4A574', fontSize: '20px', fontWeight: '400', marginBottom: '10px' }}>{item.title}</h3>
+                <p style={{ color: 'rgba(255,255,255,0.55)', fontFamily: 'Inter, sans-serif', fontSize: '14px', lineHeight: '1.7', margin: 0 }}>{item.desc}</p>
               </div>
-            </div>
-            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6">
-              {recommendations.slice(0, 4).map((cake, i) => (
-                <motion.div key={cake.id}
-                  initial={{ opacity: 0, scale: 0.95 }} animate={{ opacity: 1, scale: 1 }} transition={{ delay: i * 0.05 }}>
-                  <CakeCard cake={cake} onAddToCart={() => handleAddToCart(cake)} />
-                </motion.div>
-              ))}
-            </div>
+            ))}
           </div>
-        </section>
-      )}
-
-      {/* ── CTA Banner ── */}
-      <section className="bg-gradient-to-r from-amber-500 to-rose-500 py-16">
-        <div className="max-w-4xl mx-auto px-4 text-center">
-          <motion.div initial={{ opacity: 0, y: 20 }} whileInView={{ opacity: 1, y: 0 }} viewport={{ once: true }}>
-            <h2 className="text-3xl md:text-4xl font-bold font-playfair text-white mb-4">
-              Planning a Special Celebration?
-            </h2>
-            <p className="text-amber-100 text-lg mb-8">
-              Order your custom cake today and make every moment unforgettable.
-            </p>
-            <Link to="/catalog?category=custom"
-              className="inline-flex items-center gap-2 bg-white text-amber-600 font-bold px-8 py-4 rounded-2xl shadow-lg hover:shadow-xl transition-all hover:-translate-y-0.5 active:scale-95">
-              <Sparkles size={18} /> Design Your Cake
-            </Link>
-          </motion.div>
         </div>
       </section>
+
+      {/* ── CTA ── */}
+      <section style={{ padding: '80px 24px', background: '#FAFAF8', textAlign: 'center' }}>
+        <motion.div initial={{ opacity: 0, y: 20 }} whileInView={{ opacity: 1, y: 0 }} viewport={{ once: true }}>
+          <p style={{ color: '#D4A574', letterSpacing: '3px', fontSize: '12px', fontFamily: 'Inter, sans-serif', textTransform: 'uppercase', marginBottom: '16px' }}>Special Occasions</p>
+          <h2 style={{ fontSize: '48px', fontWeight: '400', color: '#1a0a00', marginBottom: '20px' }}>Planning a Celebration?</h2>
+          <p style={{ color: '#666', fontFamily: 'Inter, sans-serif', fontSize: '17px', marginBottom: '40px', maxWidth: '500px', margin: '0 auto 40px' }}>
+            Let us create something truly unforgettable for your special day.
+          </p>
+          <div style={{ display: 'flex', gap: '16px', justifyContent: 'center' }}>
+            <Link to="/catalog?category=custom" style={{ padding: '16px 40px', background: '#1a0a00', color: '#D4A574', textDecoration: 'none', borderRadius: '4px', fontFamily: 'Inter, sans-serif', fontSize: '13px', letterSpacing: '2px', textTransform: 'uppercase' }}>
+              Design Your Cake
+            </Link>
+            <a href="tel:+919999999999" style={{ padding: '16px 40px', border: '1px solid #1a0a00', color: '#1a0a00', textDecoration: 'none', borderRadius: '4px', fontFamily: 'Inter, sans-serif', fontSize: '13px', letterSpacing: '2px', textTransform: 'uppercase', display: 'flex', alignItems: 'center', gap: '8px' }}>
+              <Phone size={14} /> Call Us
+            </a>
+          </div>
+        </motion.div>
+      </section>
+
+      {/* ── FOOTER ── */}
+      <footer style={{ background: '#0d0500', padding: '40px 24px', textAlign: 'center' }}>
+        <p style={{ color: 'rgba(255,255,255,0.3)', fontFamily: 'Inter, sans-serif', fontSize: '13px', margin: 0 }}>
+          © 2024 Celebration Cake Shop · Crafted with ❤️ · All rights reserved
+        </p>
+      </footer>
     </div>
   );
 }
