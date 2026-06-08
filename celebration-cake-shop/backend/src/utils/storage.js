@@ -1,51 +1,33 @@
-/**
- * AWS S3 Storage Utility
- */
-const AWS = require('aws-sdk');
-const path = require('path');
-const { v4: uuidv4 } = require('uuid');
+let s3 = null;
 
-const s3 = new AWS.S3({
-  accessKeyId: process.env.AWS_ACCESS_KEY_ID,
-  secretAccessKey: process.env.AWS_SECRET_ACCESS_KEY,
-  region: process.env.AWS_REGION || 'ap-south-1'
-});
+try {
+  const AWS = require('aws-sdk');
+  s3 = new AWS.S3({
+    accessKeyId:     process.env.AWS_ACCESS_KEY_ID,
+    secretAccessKey: process.env.AWS_SECRET_ACCESS_KEY,
+    region:          process.env.AWS_REGION || 'ap-south-1',
+  });
+} catch (e) {
+  console.warn('aws-sdk not installed — S3 uploads disabled');
+}
 
-const BUCKET = process.env.S3_BUCKET || 'celebration-cake-shop';
-
-/**
- * Upload file buffer to S3
- * @param {Express.Multer.File} file
- * @param {string} folder - subfolder in bucket
- * @returns {Promise<string>} - public URL
- */
-const uploadToS3 = async (file, folder = 'uploads') => {
-  const ext = path.extname(file.originalname);
-  const key = `${folder}/${uuidv4()}${ext}`;
-
+const uploadToS3 = async (fileBuffer, fileName, mimeType) => {
+  if (!s3) throw new Error('S3 not configured');
   const params = {
-    Bucket: BUCKET,
-    Key: key,
-    Body: file.buffer,
-    ContentType: file.mimetype,
-    ACL: 'public-read'
+    Bucket: process.env.AWS_S3_BUCKET,
+    Key: `uploads/${Date.now()}-${fileName}`,
+    Body: fileBuffer,
+    ContentType: mimeType,
+    ACL: 'public-read',
   };
-
   const result = await s3.upload(params).promise();
   return result.Location;
 };
 
-/**
- * Delete file from S3 by URL
- */
-const deleteFromS3 = async (url) => {
-  if (!url || !url.includes(BUCKET)) return;
-  try {
-    const key = url.split('.amazonaws.com/')[1];
-    await s3.deleteObject({ Bucket: BUCKET, Key: key }).promise();
-  } catch (err) {
-    console.error('S3 delete error:', err.message);
-  }
+const deleteFromS3 = async (fileUrl) => {
+  if (!s3) return;
+  const key = fileUrl.split('.amazonaws.com/')[1];
+  await s3.deleteObject({ Bucket: process.env.AWS_S3_BUCKET, Key: key }).promise();
 };
 
 module.exports = { uploadToS3, deleteFromS3 };

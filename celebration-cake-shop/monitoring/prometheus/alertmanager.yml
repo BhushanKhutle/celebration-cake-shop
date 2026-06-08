@@ -1,0 +1,107 @@
+global:
+  resolve_timeout: 5m
+  smtp_smarthost: 'smtp.gmail.com:587'
+  smtp_from: 'alerts@cakeshop.com'
+  smtp_auth_username: 'alerts@cakeshop.com'
+  smtp_auth_password: '${SMTP_PASSWORD}'
+  slack_api_url: '${SLACK_WEBHOOK_URL}'
+
+# Routing tree
+route:
+  group_by: ['alertname', 'severity', 'namespace']
+  group_wait: 30s
+  group_interval: 5m
+  repeat_interval: 4h
+  receiver: 'default'
+  routes:
+    # Critical alerts → PagerDuty + Slack
+    - matchers:
+        - severity = critical
+      receiver: critical-pagerduty
+      repeat_interval: 1h
+      continue: true
+
+    # Warning alerts → Slack only
+    - matchers:
+        - severity = warning
+      receiver: slack-warnings
+      repeat_interval: 4h
+
+    # Business alerts (orders, payments) → email
+    - matchers:
+        - team = business
+      receiver: business-email
+      repeat_interval: 12h
+
+    # K8s alerts → infra channel
+    - matchers:
+        - team = infra
+      receiver: slack-infra
+
+receivers:
+  - name: 'default'
+    slack_configs:
+      - channel: '#cake-shop-alerts'
+        title: '{{ template "slack.default.title" . }}'
+        text: '{{ template "slack.default.text" . }}'
+        send_resolved: true
+
+  - name: 'critical-pagerduty'
+    pagerduty_configs:
+      - routing_key: '${PAGERDUTY_ROUTING_KEY}'
+        description: '{{ template "pagerduty.default.description" . }}'
+        severity: '{{ if eq .CommonLabels.severity "critical" }}critical{{ else }}warning{{ end }}'
+    slack_configs:
+      - channel: '#cake-shop-critical'
+        title: '🚨 CRITICAL: {{ .GroupLabels.alertname }}'
+        text: |
+          *Alert:* {{ .GroupLabels.alertname }}
+          *Severity:* {{ .CommonLabels.severity }}
+          *Summary:* {{ .CommonAnnotations.summary }}
+          *Description:* {{ .CommonAnnotations.description }}
+          *Runbook:* {{ .CommonAnnotations.runbook_url }}
+        color: danger
+        send_resolved: true
+
+  - name: 'slack-warnings'
+    slack_configs:
+      - channel: '#cake-shop-alerts'
+        title: '⚠️ Warning: {{ .GroupLabels.alertname }}'
+        text: |
+          *Summary:* {{ .CommonAnnotations.summary }}
+          *Description:* {{ .CommonAnnotations.description }}
+        color: warning
+        send_resolved: true
+
+  - name: 'business-email'
+    email_configs:
+      - to: 'business@cakeshop.com'
+        subject: '[CakeShop Alert] {{ .GroupLabels.alertname }}'
+        html: |
+          <h3>Alert: {{ .GroupLabels.alertname }}</h3>
+          <p>{{ .CommonAnnotations.description }}</p>
+          <p>Time: {{ .CommonAnnotations.summary }}</p>
+
+  - name: 'slack-infra'
+    slack_configs:
+      - channel: '#infra-alerts'
+        title: '🔧 Infra: {{ .GroupLabels.alertname }}'
+        text: '{{ .CommonAnnotations.description }}'
+        send_resolved: true
+
+# Inhibit rules — suppress lower-severity when critical fires for same alert
+inhibit_rules:
+  - source_matchers:
+      - severity = critical
+    target_matchers:
+      - severity = warning
+    equal: ['alertname', 'namespace']
+
+  - source_matchers:
+      - alertname = NodeDown
+    target_matchers:
+      - team = infra
+    equal: ['instance']
+
+templates:
+  - '/etc/alertmanager/templates/*.tmpl'

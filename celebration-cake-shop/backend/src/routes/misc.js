@@ -191,3 +191,12 @@ profileRouter.put('/change-password', async (req, res, next) => {
 });
 
 module.exports = { reviewRouter, wishlistRouter, couponRouter, profileRouter };
+
+// Compatibility export — mount all sub-routers on a single router
+const { Router } = require('express');
+const mainRouter = Router();
+mainRouter.use('/reviews',  reviewRouter);
+mainRouter.use('/wishlist', wishlistRouter);
+mainRouter.use('/coupons',  couponRouter);
+mainRouter.use('/profile',  profileRouter);
+module.exports = mainRouter;

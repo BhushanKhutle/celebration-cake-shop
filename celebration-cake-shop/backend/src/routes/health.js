@@ -53,3 +53,6 @@ healthRouter.get('/health/live', (req, res) => {
 });
 
 module.exports = { healthRouter };
+
+// Compatibility export
+module.exports = healthRouter;

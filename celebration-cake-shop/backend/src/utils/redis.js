@@ -1,19 +1,26 @@
-/**
- * Redis client utility
- */
-const { createClient } = require('redis');
-const logger = require('./logger');
+let client = null;
 
-const client = createClient({
-  url: process.env.REDIS_URL || 'redis://localhost:6379',
-  socket: { reconnectStrategy: (retries) => Math.min(retries * 100, 3000) }
-});
+const connect = async () => {
+  try {
+    const { createClient } = require('redis');
+    client = createClient({
+      url: process.env.REDIS_URL || `redis://:${process.env.REDIS_PASSWORD}@${process.env.REDIS_HOST || 'redis'}:6379`,
+      socket: { reconnectStrategy: (retries) => Math.min(retries * 100, 3000) },
+    });
+    client.on('error', (err) => console.warn('Redis error:', err.message));
+    await client.connect();
+    console.log('✅ Redis connected');
+  } catch (e) {
+    console.warn('⚠️  Redis unavailable — caching disabled:', e.message);
+    client = null;
+  }
+};
 
-client.on('error', (err) => logger.error('Redis client error:', err));
-client.on('connect', () => logger.info('Redis connected'));
-client.on('reconnecting', () => logger.warn('Redis reconnecting'));
+connect();
 
-// Connect on startup
-(async () => { try { await client.connect(); } catch (e) { logger.error('Redis connection failed:', e); } })();
+const get    = async (key) => { try { return client ? await client.get(key) : null; } catch { return null; } };
+const set    = async (key, val, ttl) => { try { if (client) await client.set(key, val, ttl ? { EX: ttl } : undefined); } catch {} };
+const del    = async (key) => { try { if (client) await client.del(key); } catch {} };
+const exists = async (key) => { try { return client ? await client.exists(key) : 0; } catch { return 0; } };
 
-module.exports = client;
+module.exports = { get, set, del, exists, getClient: () => client };
